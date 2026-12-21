@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Polish Pixel</title>
+<meta name="claude:search" content="Polish Pixel is a small pixel art nail salon game played in the browser. You shape ten nails, brush on a base coat and two gel colors with cream, jelly or cat eye finishes, add decals, spirals and gems, then seal everything with a glossy top coat and save a picture. It looks like a pastel pink salon table seen from above, in the spirit of classic manicure dress-up games.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Nunito:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffe1ec,#2b1426);--card:light-dark(#fff6fa,#3d1d36);--hov:light-dark(#ffe9f2,#4b2443);--ink:light-dark(#3a1430,#ffe6f0);--soft:light-dark(#7a4a68,#e9b8d2);--acc:light-dark(#c2185b,#ff4f9a);--sup:light-dark(#dccbff,#5a3d8a);--line:light-dark(#3a1430,#ffb8d6)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
+header{max-width:1240px;margin:0 auto;padding:18px 16px 10px;display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px 24px;justify-content:space-between}
+h1{font:700 clamp(34px,5vw,50px)/1.05 'Pixelify Sans',monospace;margin:0;color:var(--acc)}
+h1 small{display:block;font:500 16px/1.4 Nunito,sans-serif;color:var(--soft);margin-top:4px}
+nav{display:flex;flex-wrap:wrap;gap:8px}
+button{font:600 15px/1.1 'Pixelify Sans',monospace;color:var(--ink);background:var(--card);border:3px solid var(--line);border-radius:0;box-shadow:3px 3px 0 var(--line);min-height:44px;padding:8px 12px;cursor:pointer}
+button:hover{background:var(--hov)}
+button:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--line)}
+button:focus-visible,canvas:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+button[aria-pressed=true],nav button[aria-current=step]{background:var(--acc);color:#fff}
+main{max-width:1240px;margin:0 auto;padding:8px 16px 40px;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:24px;align-items:start}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
+.scene{border:4px solid var(--line);box-shadow:6px 6px 0 var(--line);background:#f6b3cd;line-height:0}
+#cv{width:100%;height:auto;image-rendering:pixelated;display:block;cursor:pointer;touch-action:manipulation}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:18px}
+.seg{display:inline-flex;flex-wrap:wrap;gap:8px}
+.tip{margin:12px 0 0;color:var(--soft);font-size:15px}
+#panel{background:var(--card);border:4px solid var(--line);box-shadow:6px 6px 0 var(--line);padding:16px 18px 20px}
+#panel h2{font:700 28px/1.1 'Pixelify Sans',monospace;margin:0 0 8px}
+#panel h3{font:600 16px/1.2 'Pixelify Sans',monospace;margin:18px 0 8px;color:var(--soft)}
+.hint{margin:8px 0 0;color:var(--soft);font-size:15px}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.tile{display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 10px;min-width:76px}
+canvas.ic{width:33px;height:60px;image-rendering:pixelated}
+canvas.dc{width:25px;height:25px;image-rendering:pixelated}
+.pal{display:grid;grid-template-columns:repeat(auto-fill,minmax(46px,1fr));gap:8px}
+.bt{padding:4px 2px;display:grid;place-items:center;min-height:64px}
+.bt canvas{width:30px;height:45px;image-rendering:pixelated}
+.bt.on{background:var(--sup)}
+.dot{width:46px;height:46px;padding:0}
+.dot[aria-pressed=true]{outline:3px solid var(--acc);outline-offset:3px}
+.sw{width:30px;height:30px;border:3px solid var(--line);display:block}
+.next{margin-top:22px;width:100%;background:var(--sup)}
+.wide{width:100%;margin-top:14px}
+#shot{position:fixed;inset:0;background:rgba(40,10,30,.75);display:none;place-items:center;padding:16px;z-index:5}
+#shot.open{display:grid}
+#shot>div{background:var(--card);border:4px solid var(--line);padding:16px;width:min(900px,100%);text-align:center}
+#shot img{width:100%;image-rendering:pixelated;display:block;margin-bottom:10px}
+@media(prefers-reduced-motion:reduce){button:active{transform:none}}
+</style></head><body>
+<header><h1>Polish Pixel<small>A tiny pixel nail salon. Shape, paint, decorate, seal, show off.</small></h1><nav id="steps" aria-label="Manicure steps"></nav></header>
+<main>
+<section aria-label="Salon table">
+<div class="scene"><canvas id="cv" width="240" height="150" tabindex="0" aria-label="Two hands on the salon table. Click a nail to paint it. Arrow keys choose a nail, Enter paints it."></canvas></div>
+<div class="bar"><div class="seg" role="group" aria-label="Which nails to paint"><button id="mAll">All 10 nails</button><button id="mOne">One nail at a time</button></div><button id="undo">Undo</button><button id="reset">Start over</button></div>
+<p class="tip" id="tip"></p>
+</section>
+<section id="panel" aria-live="polite"></section>
+</main>
+<div id="shot" role="dialog" aria-modal="true" aria-label="Your manicure picture"><div><img id="shotImg" alt="Picture of your finished manicure"><p id="shotMsg">If the picture didn't download, right-click it (or press and hold on a phone) to save it.</p><button id="shotClose">Close</button></div></div>
+<script>
+{
+const W=240,H=150,STEPS=['Prep','Base coat','Colors','Design','Top coat','Done'];
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d'),img=ctx.createImageData(W,H),px=img.data,P=document.getElementById('panel');
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const $=id=>document.getElementById(id);
+let T=0;
+const hex=h=>[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];
+const mix=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];
+const WH=[255,255,255],BK=[24,0,22];
+const lt=(c,t)=>mix(c,WH,t),dk=(c,t)=>mix(c,BK,t),rgb=c=>`rgb(${c.map(Math.round).join()})`;
+const hash=(a,b,c)=>{let h=Math.imul(a|0,374761393)^Math.imul(b|0,668265263)^Math.imul(c|0,1274126177);h=Math.imul(h^(h>>>13),1274126177);return((h^(h>>>16))>>>0)/4294967296};
+function put(x,y,c){x=Math.round(x);y=Math.round(y);if(x<0||y<0||x>=W||y>=H)return;const i=(y*W+x)*4;px[i]=c[0];px[i+1]=c[1];px[i+2]=c[2];px[i+3]=255}
+const cap=s=>s[0].toUpperCase()+s.slice(1);
+
+const POL=[['#e8203a','Cherry red'],['#a3102b','Wine'],['#ff6f91','Watermelon'],['#ff9ec4','Bubblegum'],['#ffd0e2','Ballet pink'],['#d63aa8','Magenta'],['#9b30d9','Grape'],['#c9a4ff','Lilac'],['#3d3bd4','Royal blue'],['#5aa9ff','Sky'],['#a8e6ff','Ice'],['#1fb5a8','Teal'],['#4fd18b','Mint'],['#c4f29c','Lime'],['#ffe066','Lemon'],['#ffb347','Peach'],['#ff7a3d','Tangerine'],['#8b4a2b','Cocoa'],['#d9b08c','Latte'],['#f7efe6','Cream white'],['#ffffff','Snow'],['#9aa0ad','Silver grey'],['#3a3a48','Charcoal'],['#141018','Black']];
+const GEMC=[['#eaf6ff','Crystal'],['#ff6fb0','Pink'],['#e01a3c','Ruby'],['#2f5bff','Sapphire'],['#1fbf6a','Emerald'],['#a050ff','Amethyst']];
+const DC={R:'#e8203a',W:'#ffffff',Y:'#ffd43b',G:'#3aa64a',K:'#2a1a1a',P:'#ff7ab8',D:'#c23a7a'};
+const DECALS={heart:['RR.RR','RWRRR','RRRRR','.RRR.','..R..'],sparkle:['..Y..','..Y..','YYWYY','..Y..','..Y..'],cherry:['...GG','..G.G','RR.RR','WR.WR','RR.RR'],smiley:['.YYY.','YKYKY','YYYYY','YKKKY','.YYY.'],bow:['P...P','PP.PP','PPDPP','PP.PP','P...P'],moon:['.YY..','YY...','YY...','YY...','.YY..']};
+const DNAME={heart:'Heart',sparkle:'Sparkle',cherry:'Cherries',smiley:'Smiley',bow:'Bow',moon:'Moon'};
+const GEMS={round:['.LG.','LWGD','LGGD','.DD.'],heart:['LL.GG','LWGGD','.GGD.','..D..'],drop:['.L.','.W.','LGD','LGD','.D.']};
+const GNAME={round:'Round',heart:'Heart',drop:'Teardrop'};
+const BOTTLE=['...OOOO...','...OKkO...','...OKKO...','...OKKO...','...OKKO...','..OOOOOO..','.OLCCCCDO.','OWLCCCCCDO','OLCCCCCCDO','OLCCCCCCDO','OCCCCCCCDO','OCCCCCCCDO','OCCCCCCDDO','.ODDDDDDO.','..OOOOOO..'];
+const bottleCol=(ch,c)=>({O:hex('#5a3048'),K:hex('#3b2a33'),k:hex('#7a6570'),C:c,L:lt(c,.35),D:dk(c,.3),W:lt(c,.8)})[ch];
+const gemCol=(ch,c)=>({L:lt(c,.55),W:WH,G:c,D:dk(c,.45)})[ch];
+const BASES=[['clear','Clear','#fbe4e0'],['nude','Nude','#e8b49b'],['milky','Milky pink','#f9dde6']];
+const FIN=[['cream','Cream'],['jelly','Jelly'],['cat','Cat eye']];
+const COV=[['full','Full nail'],['left','Left half'],['right','Right half'],['tip','Tip half'],['french','French tip']];
+const SPOTS=[['tip','Tip'],['mid','Middle'],['base','Near cuticle']];
+
+// hands
+const FING=[{dx:0,w:11,top:64,bed:8},{dx:12,w:13,top:48,bed:10},{dx:26,w:13,top:42,bed:10},{dx:40,w:13,top:48,bed:10},{dx:56,w:14,top:84,bed:10,thumb:1}];
+const L0=30,hm=new Uint8Array(W*H);
+const hs=(x,y)=>{if(x>=0&&y>=0&&x<W/2&&y<H){hm[y*W+x]=1;hm[y*W+W-1-x]=1}};
+FING.forEach(f=>{const end=f.thumb?126:106;for(let y=f.top;y<end;y++)for(let i=0;i<f.w;i++){if(y===f.top&&(i<2||i>f.w-3))continue;if(y===f.top+1&&(i===0||i===f.w-1))continue;hs(L0+f.dx+i,y)}});
+for(let y=100;y<H;y++)for(let x=L0;x<=L0+53;x++)hs(x,y);
+for(let y=116;y<H;y++)for(let x=L0+44;x<=L0+69;x++)hs(x,y);
+const NAILS=[];
+FING.forEach(f=>NAILS.push({x:L0+f.dx,w:f.w,top:f.top,bed:f.bed}));
+[...FING].reverse().forEach(f=>NAILS.push({x:W-L0-f.dx-f.w,w:f.w,top:f.top,bed:f.bed}));
+const SK=hex('#f4c4a1'),SKS=hex('#e3a582'),SKH=hex('#fcdcc2'),SKO=hex('#a9654c');
+
+function shapeMask(shape,len,w,bed){
+  const ext=len==='long'?10:2,h=bed+ext,m=new Uint8Array(w*h);
+  const T2=shape==='square'?0:shape==='almond'?Math.min(h*.55,8):Math.min(h*.8,14),pw=shape==='almond'?.5:.8;
+  for(let v=0;v<h;v++)for(let u=0;u<w;u++){let ok=true;const d=Math.abs(u+.5-w/2);
+    if(v<T2)ok=d<Math.max(.7,w/2*Math.pow((v+.7)/T2,pw));
+    if(v===h-1&&(u<2||u>w-3))ok=false;
+    if(v===h-2&&(u===0||u===w-1))ok=false;
+    m[v*w+u]=ok?1:0}
+  return{w,h,ext,m}}
+const gc={};
+function geo(i){const st=S.nails[i],n=NAILS[i],k=i+st.shape+st.len;if(gc[k])return gc[k];const g=shapeMask(st.shape,st.len,n.w-2,n.bed);g.x0=n.x+1;g.y0=n.top+2-g.ext;return gc[k]=g}
+
+// state
+const blank=()=>({shape:'almond',len:'long',base:'clear',c1:null,c2:null,spiral:null,items:{tip:null,mid:null,base:null},top:false});
+let S={nails:Array.from({length:10},blank),step:0,mode:'all',sel:2,layer:'c1',fin:'cream',cov:'full',dtab:'decal',spot:'mid',gcol:'#ff6fb0',brush:null,cure:0};
+let U=[];
+
+// drawing
+function scene(done){
+  const TB=hex('#f6b3cd'),TB2=hex('#efa4c2'),S1=hex('#ffd7e8'),S2=hex('#ffe9f2');
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++)put(x,y,done?((x>>3)&1?S1:S2):((x+2*y)%9===0?TB2:TB));
+  if(done){const hp=['P.P','PPP','.P.'];for(let k=0;k<22;k++){const hx=Math.floor(hash(k,1,7)*(W-4)),hy=Math.floor(hash(k,2,7)*(H-4));if(!reduce&&(T+k*3)%22>15)continue;const c=k%3?hex('#ff9ec4'):WH;hp.forEach((r,j)=>[...r].forEach((ch,i)=>{if(ch!=='.')put(hx+i,hy+j,c)}))}}
+  const fill=done?hex('#dccbff'):hex('#fffafd'),str=done?hex('#ece3ff'):hex('#ffc9dd'),edge=done?hex('#a58ad6'):hex('#e7a9c2');
+  for(const side of[0,1])for(let y=94;y<H;y++)for(let x=L0-6;x<=L0+76;x++){if(y===94&&(x===L0-6||x===L0+76))continue;const X=side?W-1-x:x;put(X,y,(y===94||x===L0-6||x===L0+76)?edge:(y===99||y===101)?str:fill)}
+  if(done)return;
+  sprite(BOTTLE,5,9,ch=>bottleCol(ch,hex('#e8203a')));
+  sprite(BOTTLE,17,22,ch=>bottleCol(ch,hex('#c9a4ff')));
+  blob(223,15,5);blob(213,24,4);blob(229,27,4);
+  lamp();
+}
+function sprite(rows,x,y,colf){rows.forEach((r,j)=>[...r].forEach((ch,i)=>{if(ch!=='.')put(x+i,y+j,colf(ch))}))}
+function blob(cx0,cy0,r){for(let y=-r-1;y<=r+1;y++)for(let x=-r-1;x<=r+1;x++){const d=Math.hypot(x,y);if(d<=r+.5)put(cx0+x,cy0+y,d>r-.5?hex('#d8bfcd'):(x+y>r*.6?hex('#efe3ea'):WH))}}
+function lamp(){
+  const c0=119.5,glow=S.step===4||(Date.now()-S.cure<1600);
+  for(let y=6;y<=34;y++)for(let x=97;x<=142;x++){
+    const e=((x-c0)/22)**2+((y-34)/28)**2;if(e>1)continue;
+    const edge=((x-c0)/20.5)**2+((y-34)/26.5)**2>1;
+    let c=edge?hex('#9b6a88'):hex('#fff2f8');
+    if(!edge&&y>=23&&Math.abs(x-c0)<14)c=glow?((x+y+T)%4===0?hex('#efe2ff'):hex('#b58cff')):hex('#5a3550');
+    if(!edge&&y>12&&y<20&&x>c0-12&&x<c0-9)c=WH;
+    put(x,y,c)}
+  for(let x=116;x<=123;x++){put(x,9,hex('#ff7ab8'));put(x,10,hex('#e0559a'))}
+  for(let x=95;x<=144;x++){put(x,35,hex('#e2c2d4'));put(x,36,hex('#c99fb6'))}
+}
+function drawHands(oy){
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x,o=x<W/2?oy:-oy;
+    if(hm[i]){let c=SK;if(x+1<W&&!hm[i+1])c=SKS;else if(x>0&&!hm[i-1])c=SKH;put(x,y+o,c)}
+    else if((x+1<W&&hm[i+1])||(x>0&&hm[i-1])||(y+1<H&&hm[i+W])||(y>0&&hm[i-W]))put(x,y+o,SKO)}
+  NAILS.forEach((n,k)=>{if(k===4||k===5)return;const o=k<5?oy:-oy,c=n.x+Math.floor(n.w/2);[n.top+n.bed+10,n.top+n.bed+18].forEach(y=>{for(let d=-1;d<=1;d++)put(c+d,y+o,SKS)})});
+}
+function covers(cov,u,v,g){const{w,h,ext}=g;switch(cov){case'left':return u+.5<w/2;case'right':return u+.5>=w/2;case'tip':return v<h/2;case'french':{const b=ext>4?7:3,d=Math.abs(u+.5-w/2)/(w/2);return v<b-1+d*2.6}default:return true}}
+function layer(L,u,v,g){const c=hex(L.col);
+  if(L.fin==='jelly')return[lt(c,.08),.5];
+  if(L.fin==='cat'){const ctr=g.w/2+(reduce?0:Math.sin(T/5)*g.w*.16),d=Math.abs(u+.5-ctr)/g.w;let o=d<.1?lt(c,.65):d<.24?lt(c,.25):dk(c,.5);if(d<.24&&hash(u,v,(reduce?0:T>>1)+7)>.85)o=lt(c,.9);return[o,1]}
+  return[c,1]}
+function spiralAt(u,v,g){const dx=u+.5-g.w/2,dy=v+.5-g.h*.55,r=Math.hypot(dx,dy);if(r>Math.min(g.w,g.h)*.5)return false;const k=.6,th=Math.atan2(dy,dx)+Math.PI,f=(r/k-th)/(2*Math.PI);return Math.abs(f-Math.round(f))*2*Math.PI*k<.6}
+const slotY=(s,g)=>Math.round(g.h*{tip:.3,mid:.52,base:.74}[s]);
+const NO=hex('#b0306a'),NB=hex('#f1b6ae'),NT=hex('#fbe8e0'),NUDE=hex('#e8b49b'),MILK=hex('#f9dde6');
+function drawNail(i,oy){
+  const st=S.nails[i],g=geo(i),{w,h,m}=g,buf=[],painted=!!(st.c1||st.c2||st.spiral);
+  for(let v=0;v<h;v++)for(let u=0;u<w;u++){if(!m[v*w+u])continue;
+    let c=v<g.ext?NT:NB;
+    if(st.base==='clear')c=lt(c,.1);else if(st.base==='nude')c=mix(c,NUDE,.85);else if(st.base==='milky')c=mix(c,MILK,.85);
+    for(const L of[st.c1,st.c2])if(L&&covers(L.cov,u,v,g)){const r=layer(L,u,v,g);c=mix(c,r[0],r[1])}
+    if(st.spiral&&spiralAt(u,v,g))c=hex(st.spiral);
+    buf[v*w+u]=c}
+  for(const s of['base','mid','tip']){const it=st.items[s];if(!it||it.k!=='decal')continue;const rows=DECALS[it.id],sx=Math.round(w/2-2.5),sy=slotY(s,g)-2;
+    rows.forEach((r,j)=>[...r].forEach((ch,ii)=>{const U2=sx+ii,V=sy+j;if(ch!=='.'&&U2>=0&&V>=0&&U2<w&&V<h&&m[V*w+U2])buf[V*w+U2]=hex(DC[ch])}))}
+  const inM=(u,v)=>u>=0&&v>=0&&u<w&&v<h&&m[v*w+u];
+  const s0=Math.ceil(h*.15),s1=Math.floor(h*.5);
+  for(let v=0;v<h;v++)for(let u=0;u<w;u++){if(!m[v*w+u])continue;let c=buf[v*w+u];
+    if(st.top){if(u===1&&v>=s0&&v<=s1)c=lt(c,.6);else if(u===2&&w>10&&v>=s0+1&&v<=s1-1)c=lt(c,.25);else if(u===w-3&&v===h-4)c=lt(c,.45)}
+    else if(painted){const a=(c[0]+c[1]+c[2])/3;c=mix(c,[a,a,a],.18)}
+    if(!inM(u+1,v)||!inM(u-1,v)||!inM(u,v+1)||!inM(u,v-1))c=dk(c,.2);
+    put(g.x0+u,g.y0+v+oy,c)}
+  for(let v=-1;v<=h;v++)for(let u=-1;u<=w;u++)if(!inM(u,v)&&(inM(u+1,v)||inM(u-1,v)||inM(u,v+1)||inM(u,v-1)))put(g.x0+u,g.y0+v+oy,v<g.ext?NO:SKO);
+  for(const s of['base','mid','tip']){const it=st.items[s];if(!it||it.k!=='gem')continue;const rows=GEMS[it.id],gw=rows[0].length,sx=g.x0+Math.round(w/2-gw/2),sy=g.y0+oy+slotY(s,g)-Math.floor(rows.length/2),col=hex(it.col);
+    sprite(rows,sx,sy,ch=>gemCol(ch,col));
+    if(!reduce&&(T+i*7+s.length*5)%26<3){const X=sx+gw,Y=sy-1;put(X,Y,WH);put(X-1,Y,lt(col,.7));put(X+1,Y,lt(col,.7));put(X,Y-1,lt(col,.7));put(X,Y+1,lt(col,.7))}}
+}
+function outline(i){const g=geo(i),{w,h,m}=g,c=(!reduce&&(T>>2)%2)?WH:hex('#c2185b'),inM=(u,v)=>u>=0&&v>=0&&u<w&&v<h&&m[v*w+u];
+  for(let v=-1;v<=h;v++)for(let u=-1;u<=w;u++){if(inM(u,v))continue;if(inM(u+1,v)||inM(u-1,v)||inM(u,v+1)||inM(u,v-1))put(g.x0+u,g.y0+v,c)}}
+function draw(){const done=S.step===5;scene(done);const oy=done&&!reduce?Math.round(Math.sin(T/4)):0;drawHands(oy);for(let i=0;i<10;i++)drawNail(i,i<5?oy:-oy);if(!done&&S.mode==='one')outline(S.sel);ctx.putImageData(img,0,0)}
+
+// actions
+const targets=()=>S.mode==='all'?[0,1,2,3,4,5,6,7,8,9]:[S.sel];
+function setOne(i,b){const n=S.nails[i];switch(b.k){
+  case'shape':n.shape=b.v;break;case'len':n.len=b.v;break;case'base':n.base=b.v;break;
+  case'color':n[b.layer]={col:b.col,fin:b.fin,cov:b.cov};break;
+  case'wipe':if(n.c2)n.c2=null;else n.c1=null;break;
+  case'spiral':n.spiral=b.v;break;
+  case'item':n.items[b.spot]=b.v;break;
+  case'clearDesign':n.spiral=null;n.items={tip:null,mid:null,base:null};break;
+  case'top':n.top=b.v;break}}
+function snap(){U.push(JSON.stringify(S.nails));if(U.length>80)U.shift()}
+function apply(b,list){snap();(list||targets()).forEach(i=>setOne(i,b));S.brush=b;if(b.k==='top'&&b.v)S.cure=Date.now();save();render()}
+function save(){try{localStorage.setItem('polish-pixel-v1',JSON.stringify(S.nails))}catch(e){}}
+function go(k){S.step=k;S.brush=null;render()}
+function act(a,v){switch(a){
+  case'go':return go(+v);
+  case'shape':case'len':case'base':return apply({k:a,v});
+  case'layer':S.layer=v;S.brush=null;return render();
+  case'fin':S.fin=v;if(S.brush&&S.brush.k==='color')return apply({...S.brush,fin:v});return render();
+  case'cov':S.cov=v;if(S.brush&&S.brush.k==='color')return apply({...S.brush,cov:v});return render();
+  case'col':return apply({k:'color',layer:S.layer,col:v,fin:S.fin,cov:S.cov});
+  case'wipe':return apply({k:'wipe'});
+  case'dtab':S.dtab=v;S.brush=null;return render();
+  case'spot':S.spot=v;S.brush=null;return render();
+  case'decal':return apply({k:'item',spot:S.spot,v:{k:'decal',id:v}});
+  case'spiral':return apply({k:'spiral',v:v==='none'?null:v});
+  case'gcol':S.gcol=v;S.brush=null;return render();
+  case'gem':return apply({k:'item',spot:S.spot,v:{k:'gem',id:v,col:S.gcol}});
+  case'clearDesign':return apply({k:'clearDesign'});
+  case'top':return apply({k:'top',v:v==='1'});
+  case'shot':return shot();
+  case'new':return fresh()}}
+function fresh(){snap();S.nails=Array.from({length:10},blank);S.step=0;S.brush=null;save();render()}
+function nailClick(i){if(i<0||S.step===5)return;if(S.mode==='one')S.sel=i;if(S.brush)apply(S.brush,S.mode==='one'?[i]:null);else render()}
+
+// panel
+const B=(a,v,label,on)=>`<button data-a="${a}" data-v="${v}" aria-pressed="${!!on}">${label}</button>`;
+function panel(){
+  const n=S.nails[S.sel];let h='';
+  if(S.step===0)h=`<h2>Prep</h2><p class=hint>Pick a shape and a length. Square is great for color blocking, pointy looks best long.</p><h3>Shape</h3><div class=row>${['square','almond','pointy'].map(s=>`<button class=tile data-a=shape data-v=${s} aria-pressed=${n.shape===s}><canvas class=ic width=11 height=20 data-shape=${s}></canvas>${cap(s)}</button>`).join('')}</div><h3>Length</h3><div class=row>${['short','long'].map(s=>B('len',s,cap(s),n.len===s)).join('')}</div>`;
+  if(S.step===1)h=`<h2>Base coat</h2><p class=hint>Every gel set starts with a thin base coat. It helps the color stick and protects the real nail. Clear lets the natural nail show. Nude and milky pink look soft under jelly polish.</p><h3>Base</h3><div class=row>${BASES.map(([k,l,c])=>`<button class=tile data-a=base data-v=${k} aria-pressed=${n.base===k}><span class=sw style="background:${c}"></span>${l}</button>`).join('')}</div>`;
+  if(S.step===2){const cur=n[S.layer];h=`<h2>Gel colors</h2><div class=seg role=group aria-label="Layer">${B('layer','c1','Color 1',S.layer==='c1')}${B('layer','c2','Color 2 (on top)',S.layer==='c2')}</div><p class=hint>${S.layer==='c1'?'Color 1 is your main color. Pick a finish, where it goes, then a bottle.':'Color 2 goes over color 1. Try a half or a french tip so color 1 peeks out, or a jelly so it shows through.'}</p><h3>Finish</h3><div class=row>${FIN.map(([k,l])=>B('fin',k,l,S.fin===k)).join('')}</div><h3>Where on the nail</h3><div class=row>${COV.map(([k,l])=>B('cov',k,l,S.cov===k)).join('')}</div><h3>Polish</h3><div class=pal>${POL.map(([c,l])=>`<button class="bt${cur&&cur.col===c?' on':''}" data-a=col data-v="${c}" aria-label="${l}" title="${l}"><canvas width=10 height=15 data-bottle="${c}"></canvas></button>`).join('')}</div><button class=wide data-a=wipe data-v=1>Polish remover (wipes the top color)</button>`}
+  if(S.step===3){h=`<h2>Design</h2><div class=seg role=group aria-label="Design kind">${B('dtab','decal','Decals',S.dtab==='decal')}${B('dtab','spiral','Spirals',S.dtab==='spiral')}${B('dtab','gem','Gems',S.dtab==='gem')}</div>`;
+    if(S.dtab!=='spiral')h+=`<h3>Spot on the nail</h3><div class=row>${SPOTS.map(([k,l])=>B('spot',k,l,S.spot===k)).join('')}</div>`;
+    if(S.dtab==='decal')h+=`<h3>Decals</h3><div class=row>${Object.keys(DECALS).map(d=>`<button class=tile data-a=decal data-v=${d}><canvas class=dc width=5 height=5 data-decal=${d}></canvas>${DNAME[d]}</button>`).join('')}</div><p class=hint>Each spot holds one decal or gem, so a new one swaps out the old.</p>`;
+    if(S.dtab==='spiral')h+=`<h3>Spiral color</h3><div class=row>${POL.filter((_,i)=>i%2===0||i===20).map(([c,l])=>`<button class=dot data-a=spiral data-v="${c}" aria-label="${l} spiral" title="${l}" aria-pressed=${n.spiral===c} style="background:${c}"></button>`).join('')}</div><button class=wide data-a=spiral data-v=none>No spiral</button>`;
+    if(S.dtab==='gem')h+=`<h3>Gem color</h3><div class=row>${GEMC.map(([c,l])=>`<button class=dot data-a=gcol data-v="${c}" aria-label="${l}" title="${l}" aria-pressed=${S.gcol===c} style="background:${c}"></button>`).join('')}</div><h3>Gem shape</h3><div class=row>${Object.keys(GEMS).map(d=>`<button class=tile data-a=gem data-v=${d}><canvas class=dc width=5 height=5 data-gem=${d}></canvas>${GNAME[d]}</button>`).join('')}</div>`;
+    h+=`<button class=wide data-a=clearDesign data-v=1>Remove designs</button>`}
+  if(S.step===4)h=`<h2>Top coat</h2><p class=hint>In a real salon, gel gets a glossy top coat and a minute under a UV or LED lamp. It seals the colors and designs so they shine and don't chip. Gems sit on top, and the top coat goes around them.</p><div class=row style="margin-top:14px">${B('top','1','Brush on glossy top coat',n.top)}${B('top','0','Remove top coat',!n.top)}</div><p class=hint>A matte top coat is planned for a later version.</p>`;
+  if(S.step===5){const ns=S.nails,un=ns.filter(x=>!x.top).length,gems=ns.reduce((a,x)=>a+Object.values(x.items).filter(t=>t&&t.k==='gem').length,0),dec=ns.reduce((a,x)=>a+Object.values(x.items).filter(t=>t&&t.k==='decal').length,0);
+    h=`<h2>All done!</h2><p class=hint>Your set has ${gems} gem${gems===1?'':'s'} and ${dec} decal${dec===1?'':'s'}. ${un?`${un} nail${un===1?' has':'s have'} no top coat yet, so in real life ${un===1?'it':'they'} could chip. Go back to Top coat to seal ${un===1?'it':'them'}.`:'Every nail is sealed with top coat. Shiny!'}</p><div class=row style="margin-top:14px"><button data-a=shot data-v=1>Save picture (JPG)</button><button data-a=go data-v=3>Keep decorating</button><button data-a=new data-v=1>New set</button></div>`}
+  if(S.step<5)h+=`<button class=next data-a=go data-v=${S.step+1}>Next: ${STEPS[S.step+1]}</button>`;
+  const ae=document.activeElement,fa=ae&&P.contains(ae)?[ae.dataset.a,ae.dataset.v]:null;
+  P.innerHTML=h;
+  if(fa){const f=P.querySelector(`[data-a="${fa[0]}"][data-v="${fa[1]}"]`);if(f)f.focus()}
+  P.querySelectorAll('[data-bottle]').forEach(c=>{const x=c.getContext('2d'),col=hex(c.dataset.bottle);BOTTLE.forEach((r,j)=>[...r].forEach((ch,i)=>{if(ch!=='.'){x.fillStyle=rgb(bottleCol(ch,col));x.fillRect(i,j,1,1)}}))});
+  P.querySelectorAll('[data-shape]').forEach(c=>{const x=c.getContext('2d'),g=shapeMask(c.dataset.shape,'long',9,8);for(let v=0;v<g.h;v++)for(let u=0;u<g.w;u++)if(g.m[v*g.w+u]){const e=!(u>0&&g.m[v*g.w+u-1])||!(u<g.w-1&&g.m[v*g.w+u+1])||!(v>0&&g.m[(v-1)*g.w+u]);x.fillStyle=e?'#b0306a':'#ff9ec4';x.fillRect(u+1,v+1,1,1)}});
+  P.querySelectorAll('[data-decal]').forEach(c=>{const x=c.getContext('2d');DECALS[c.dataset.decal].forEach((r,j)=>[...r].forEach((ch,i)=>{if(ch!=='.'){x.fillStyle=DC[ch];x.fillRect(i,j,1,1)}}))});
+  P.querySelectorAll('[data-gem]').forEach(c=>{const x=c.getContext('2d'),col=hex(S.gcol),rows=GEMS[c.dataset.gem],ox=Math.floor((5-rows[0].length)/2);rows.forEach((r,j)=>[...r].forEach((ch,i)=>{if(ch!=='.'){x.fillStyle=rgb(gemCol(ch,col));x.fillRect(i+ox,j,1,1)}}))});
+}
+function render(){
+  $('steps').innerHTML=STEPS.map((s,k)=>`<button data-k=${k}${k===S.step?' aria-current=step':''}>${s}</button>`).join('');
+  $('mAll').setAttribute('aria-pressed',S.mode==='all');$('mOne').setAttribute('aria-pressed',S.mode==='one');
+  $('undo').disabled=!U.length;
+  $('tip').textContent=S.step===5?'Here is your finished set. Save a picture, or go back to any step.':S.mode==='all'?'Painting all 10 nails at once. Pick something in the tool panel and every nail gets it.':'Click a nail to choose it, then pick something in the tool panel. Click more nails to give them the same thing.';
+  panel();draw()}
+
+// picture
+async function shot(){
+  const c=document.createElement('canvas');c.width=W*5;c.height=H*5;const x=c.getContext('2d');x.imageSmoothingEnabled=false;x.drawImage(cv,0,0,c.width,c.height);
+  const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.95));
+  let saved=false;
+  try{const d=await window.claude?.use?.('downloads');if(d&&blob){await d.save({filename:'polish-pixel-nails.jpg',data:blob});saved=true}}catch(e){if(e&&e.code==='declined')saved=true}
+  if(!saved&&blob&&!window.claude){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='polish-pixel-nails.jpg';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),10000)}
+  if(!saved){$('shotImg').src=c.toDataURL('image/jpeg',.95);$('shot').classList.add('open');$('shotClose').focus()}
+}
+$('shotClose').onclick=()=>$('shot').classList.remove('open');
+addEventListener('keydown',e=>{if(e.key==='Escape')$('shot').classList.remove('open')});
+
+// events
+P.addEventListener('click',e=>{const b=e.target.closest('button[data-a]');if(b)act(b.dataset.a,b.dataset.v)});
+$('steps').addEventListener('click',e=>{const b=e.target.closest('button[data-k]');if(b)go(+b.dataset.k)});
+$('mAll').onclick=()=>{S.mode='all';render()};
+$('mOne').onclick=()=>{S.mode='one';render()};
+$('undo').onclick=()=>{if(U.length){S.nails=JSON.parse(U.pop());save();render()}};
+$('reset').onclick=fresh;
+cv.addEventListener('click',e=>{const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*W,y=(e.clientY-r.top)/r.height*H;let best=-1,bd=1e9;
+  NAILS.forEach((n,i)=>{const g=geo(i);if(x<n.x-1.5||x>n.x+n.w+1.5||y<g.y0-4||y>n.top+n.bed+30)return;const d=Math.abs(x-(n.x+n.w/2))+Math.abs(y-(g.y0+g.h/2))*.3;if(d<bd){bd=d;best=i}});
+  nailClick(best)});
+cv.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){S.mode='one';S.sel=(S.sel+(e.key==='ArrowLeft'?9:1))%10;render();e.preventDefault()}else if(e.key==='Enter'||e.key===' '){nailClick(S.sel);e.preventDefault()}});
+
+// boot
+function start(d){
+  if(d&&d.S){S={...S,...d.S,brush:null};U=d.U||[]}
+  else{try{const s=JSON.parse(localStorage.getItem('polish-pixel-v1'));if(Array.isArray(s)&&s.length===10)S.nails=s}catch(e){}}
+  render();
+  if(!reduce){const loop=ts=>{const f=Math.floor(ts/110);if(f!==T){T=f;draw()}requestAnimationFrame(loop)};requestAnimationFrame(loop)}
+}
+window.claude?.hot?.snapshot?.(()=>({S:{...S,brush:null},U:U.slice(-20)}));
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body></html>
