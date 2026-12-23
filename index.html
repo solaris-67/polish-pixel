@@ -40,6 +40,8 @@ canvas.dc{width:25px;height:25px;image-rendering:pixelated}
 .bt.on{background:var(--sup)}
 .dot{width:46px;height:46px;padding:0}
 .dot[aria-pressed=true]{outline:3px solid var(--acc);outline-offset:3px}
+.mix{display:inline-flex;align-items:center;gap:10px;cursor:pointer;font-weight:700}
+.mix input{width:56px;height:46px;padding:0;border:3px solid var(--line);background:var(--card);cursor:pointer}
 .sw{width:30px;height:30px;border:3px solid var(--line);display:block}
 .next{margin-top:22px;width:100%;background:var(--sup)}
 .wide{width:100%;margin-top:14px}
@@ -78,6 +80,16 @@ const POL=[['#e8203a','Cherry red'],['#a3102b','Wine'],['#ff6f91','Watermelon'],
 const GEMC=[['#eaf6ff','Crystal'],['#ff6fb0','Pink'],['#e01a3c','Ruby'],['#2f5bff','Sapphire'],['#1fbf6a','Emerald'],['#a050ff','Amethyst']];
 const DC={R:'#e8203a',W:'#ffffff',Y:'#ffd43b',G:'#3aa64a',K:'#2a1a1a',P:'#ff7ab8',D:'#c23a7a'};
 const DECALS={heart:['RR.RR','RWRRR','RRRRR','.RRR.','..R..'],sparkle:['..Y..','..Y..','YYWYY','..Y..','..Y..'],cherry:['...GG','..G.G','RR.RR','WR.WR','RR.RR'],smiley:['.YYY.','YKYKY','YYYYY','YKKKY','.YYY.'],bow:['P...P','PP.PP','PPDPP','PP.PP','P...P'],moon:['.YY..','YY...','YY...','YY...','.YY..']};
+// Color of one decal pixel. "ch" is the letter from the DECALS drawings above.
+// With a chosen color, the decal's main color (R, Y or P) becomes that color and D becomes
+// a darker shade of it. White shine, black eyes and green stems keep their own colors.
+function decalPixel(ch,chosenCol){
+  if(chosenCol){
+    if('RYP'.includes(ch))return hex(chosenCol);
+    if(ch==='D')return dk(hex(chosenCol),.3);
+  }
+  return hex(DC[ch]);
+}
 const DNAME={heart:'Heart',sparkle:'Sparkle',cherry:'Cherries',smiley:'Smiley',bow:'Bow',moon:'Moon'};
 const GEMS={round:['.LG.','LWGD','LGGD','.DD.'],heart:['LL.GG','LWGGD','.GGD.','..D..'],drop:['.L.','.W.','LGD','LGD','.D.']};
 const GNAME={round:'Round',heart:'Heart',drop:'Teardrop'};
@@ -102,8 +114,15 @@ FING.forEach(f=>NAILS.push({x:L0+f.dx,w:f.w,top:f.top,bed:f.bed}));
 const SK=hex('#f4c4a1'),SKS=hex('#e3a582'),SKH=hex('#fcdcc2'),SKO=hex('#a9654c');
 
 function shapeMask(shape,len,w,bed){
-  const ext=len==='long'?10:2,h=bed+ext,m=new Uint8Array(w*h);
-  const T2=shape==='square'?0:shape==='almond'?Math.min(h*.55,8):Math.min(h*.8,14),pw=shape==='almond'?.5:.8;
+  // "ext" is the free edge: the part of the nail that sticks out past the fingertip.
+  // Short almond and pointy nails need a slightly longer free edge, so their point has room to form.
+  const SHORT_EXT={square:2,almond:4,pointy:6};
+  const ext=len==='long'?10:SHORT_EXT[shape],h=bed+ext,m=new Uint8Array(w*h);
+  // T2 = how many rows (from the tip down) the nail narrows over.
+  // It never goes past the free edge: if the nail narrowed over the nail bed, skin would show beside it.
+  let T2=shape==='square'?0:shape==='almond'?Math.min(h*.55,8):Math.min(h*.8,14);
+  T2=Math.min(T2,ext);
+  const pw=shape==='almond'?.5:.8;
   for(let v=0;v<h;v++)for(let u=0;u<w;u++){let ok=true;const d=Math.abs(u+.5-w/2);
     if(v<T2)ok=d<Math.max(.7,w/2*Math.pow((v+.7)/T2,pw));
     if(v===h-1&&(u<2||u>w-3))ok=false;
@@ -114,8 +133,9 @@ const gc={};
 function geo(i){const st=S.nails[i],n=NAILS[i],k=i+st.shape+st.len;if(gc[k])return gc[k];const g=shapeMask(st.shape,st.len,n.w-2,n.bed);g.x0=n.x+1;g.y0=n.top+2-g.ext;return gc[k]=g}
 
 // state
-const blank=()=>({shape:'almond',len:'long',base:'clear',c1:null,c2:null,spiral:null,items:{tip:null,mid:null,base:null},top:false});
-let S={nails:Array.from({length:10},blank),step:0,mode:'all',sel:2,layer:'c1',fin:'cream',cov:'full',dtab:'decal',spot:'mid',gcol:'#ff6fb0',brush:null,cure:0};
+const blank=()=>({shape:'almond',len:'long',base:'clear',c1:null,c2:null,spiral:null,items:{tip:null,mid:null,base:null},top:null}); // top: null, 'glossy' or 'matte'
+// dcol = chosen decal color (null means each decal keeps its original colors)
+let S={nails:Array.from({length:10},blank),step:0,mode:'all',sel:2,layer:'c1',fin:'cream',cov:'full',dtab:'decal',spot:'mid',gcol:'#ff6fb0',dcol:null,brush:null,cure:0};
 let U=[];
 
 // drawing
@@ -152,10 +172,31 @@ function drawHands(oy){
   NAILS.forEach((n,k)=>{if(k===4||k===5)return;const o=k<5?oy:-oy,c=n.x+Math.floor(n.w/2);[n.top+n.bed+10,n.top+n.bed+18].forEach(y=>{for(let d=-1;d<=1;d++)put(c+d,y+o,SKS)})});
 }
 function covers(cov,u,v,g){const{w,h,ext}=g;switch(cov){case'left':return u+.5<w/2;case'right':return u+.5>=w/2;case'tip':return v<h/2;case'french':{const b=ext>4?7:3,d=Math.abs(u+.5-w/2)/(w/2);return v<b-1+d*2.6}default:return true}}
-function layer(L,u,v,g){const c=hex(L.col);
-  if(L.fin==='jelly')return[lt(c,.08),.5];
-  if(L.fin==='cat'){const ctr=g.w/2+(reduce?0:Math.sin(T/5)*g.w*.16),d=Math.abs(u+.5-ctr)/g.w;let o=d<.1?lt(c,.65):d<.24?lt(c,.25):dk(c,.5);if(d<.24&&hash(u,v,(reduce?0:T>>1)+7)>.85)o=lt(c,.9);return[o,1]}
-  return[c,1]}
+// Paints one polish layer over "under" (whatever color is already on this pixel of the nail)
+// and returns the new color. "overColor" is true when this layer sits on top of color 1:
+// then, like real polish, a bit of color 1 shows through and changes how this layer looks.
+function paintLayer(under,L,u,v,g,overColor){
+  const c=hex(L.col);
+  if(L.fin==='jelly'){
+    // Jelly works like tinted glass: it multiplies with what's under it,
+    // so yellow jelly over blue turns green, and the lighter nail tip still glows through.
+    const multiplied=[under[0]*c[0]/255,under[1]*c[1]/255,under[2]*c[2]/255];
+    const tint=mix(multiplied,c,.3); // keep a little of the polish's own color, so white jelly looks milky
+    return mix(under,tint,.8);
+  }
+  if(L.fin==='cat'){
+    // Cat eye: a bright stripe (that slowly drifts) with darker sides.
+    const ctr=g.w/2+(reduce?0:Math.sin(T/5)*g.w*.16),d=Math.abs(u+.5-ctr)/g.w;
+    let o=d<.1?lt(c,.65):d<.24?lt(c,.25):dk(c,.5);
+    if(d<.24&&hash(u,v,(reduce?0:T>>1)+7)>.85)o=lt(c,.9);
+    if(!overColor)return o;
+    // Over color 1 the stripe stays bright but the sides are sheer, so color 1 shows around the glow.
+    const strength=d<.1?1:d<.24?.7:.35;
+    return mix(under,o,strength);
+  }
+  // Cream covers almost everything, but over color 1 a little of it still shows.
+  return overColor?mix(under,c,.75):c;
+}
 function spiralAt(u,v,g){const dx=u+.5-g.w/2,dy=v+.5-g.h*.55,r=Math.hypot(dx,dy);if(r>Math.min(g.w,g.h)*.5)return false;const k=.6,th=Math.atan2(dy,dx)+Math.PI,f=(r/k-th)/(2*Math.PI);return Math.abs(f-Math.round(f))*2*Math.PI*k<.6}
 const slotY=(s,g)=>Math.round(g.h*{tip:.3,mid:.52,base:.74}[s]);
 const NO=hex('#b0306a'),NB=hex('#f1b6ae'),NT=hex('#fbe8e0'),NUDE=hex('#e8b49b'),MILK=hex('#f9dde6');
@@ -164,15 +205,23 @@ function drawNail(i,oy){
   for(let v=0;v<h;v++)for(let u=0;u<w;u++){if(!m[v*w+u])continue;
     let c=v<g.ext?NT:NB;
     if(st.base==='clear')c=lt(c,.1);else if(st.base==='nude')c=mix(c,NUDE,.85);else if(st.base==='milky')c=mix(c,MILK,.85);
-    for(const L of[st.c1,st.c2])if(L&&covers(L.cov,u,v,g)){const r=layer(L,u,v,g);c=mix(c,r[0],r[1])}
+    let colorBelow=false; // becomes true once color 1 is painted on this pixel
+    for(const L of[st.c1,st.c2])if(L&&covers(L.cov,u,v,g)){c=paintLayer(c,L,u,v,g,colorBelow);colorBelow=true}
     if(st.spiral&&spiralAt(u,v,g))c=hex(st.spiral);
     buf[v*w+u]=c}
   for(const s of['base','mid','tip']){const it=st.items[s];if(!it||it.k!=='decal')continue;const rows=DECALS[it.id],sx=Math.round(w/2-2.5),sy=slotY(s,g)-2;
-    rows.forEach((r,j)=>[...r].forEach((ch,ii)=>{const U2=sx+ii,V=sy+j;if(ch!=='.'&&U2>=0&&V>=0&&U2<w&&V<h&&m[V*w+U2])buf[V*w+U2]=hex(DC[ch])}))}
+    rows.forEach((r,j)=>[...r].forEach((ch,ii)=>{const U2=sx+ii,V=sy+j;if(ch!=='.'&&U2>=0&&V>=0&&U2<w&&V<h&&m[V*w+U2])buf[V*w+U2]=decalPixel(ch,it.col)}))}
   const inM=(u,v)=>u>=0&&v>=0&&u<w&&v<h&&m[v*w+u];
   const s0=Math.ceil(h*.15),s1=Math.floor(h*.5);
   for(let v=0;v<h;v++)for(let u=0;u<w;u++){if(!m[v*w+u])continue;let c=buf[v*w+u];
-    if(st.top){if(u===1&&v>=s0&&v<=s1)c=lt(c,.6);else if(u===2&&w>10&&v>=s0+1&&v<=s1-1)c=lt(c,.25);else if(u===w-3&&v===h-4)c=lt(c,.45)}
+    if(st.top==='glossy'){if(u===1&&v>=s0&&v<=s1)c=lt(c,.6);else if(u===2&&w>10&&v>=s0+1&&v<=s1-1)c=lt(c,.25);else if(u===w-3&&v===h-4)c=lt(c,.45)}
+    else if(st.top==='matte'){
+      // Matte: no shine streak. Colors turn a little softer and chalkier,
+      // with a faint fixed speckle that reads as a velvety surface.
+      const grey=(c[0]+c[1]+c[2])/3;
+      c=lt(mix(c,[grey,grey,grey],.15),.1);
+      if(hash(u,v,i+99)>.8)c=lt(c,.07);
+    }
     else if(painted){const a=(c[0]+c[1]+c[2])/3;c=mix(c,[a,a,a],.18)}
     if(!inM(u+1,v)||!inM(u-1,v)||!inM(u,v+1)||!inM(u,v-1))c=dk(c,.2);
     put(g.x0+u,g.y0+v+oy,c)}
@@ -209,12 +258,18 @@ function act(a,v){switch(a){
   case'wipe':return apply({k:'wipe'});
   case'dtab':S.dtab=v;S.brush=null;return render();
   case'spot':S.spot=v;S.brush=null;return render();
-  case'decal':return apply({k:'item',spot:S.spot,v:{k:'decal',id:v}});
+  case'decal':return apply({k:'item',spot:S.spot,v:{k:'decal',id:v,col:S.dcol}});
+  case'dcol':{
+    S.dcol=v==='orig'?null:v;
+    // If a decal was just placed, recolor it right away (like changing a polish finish does).
+    const b=S.brush;
+    if(b&&b.k==='item'&&b.v.k==='decal')return apply({...b,v:{...b.v,col:S.dcol}});
+    return render()}
   case'spiral':return apply({k:'spiral',v:v==='none'?null:v});
   case'gcol':S.gcol=v;S.brush=null;return render();
   case'gem':return apply({k:'item',spot:S.spot,v:{k:'gem',id:v,col:S.gcol}});
   case'clearDesign':return apply({k:'clearDesign'});
-  case'top':return apply({k:'top',v:v==='1'});
+  case'top':return apply({k:'top',v:v==='none'?null:v});
   case'shot':return shot();
   case'new':return fresh()}}
 function fresh(){snap();S.nails=Array.from({length:10},blank);S.step=0;S.brush=null;save();render()}
@@ -226,23 +281,23 @@ function panel(){
   const n=S.nails[S.sel];let h='';
   if(S.step===0)h=`<h2>Prep</h2><p class=hint>Pick a shape and a length. Square is great for color blocking, pointy looks best long.</p><h3>Shape</h3><div class=row>${['square','almond','pointy'].map(s=>`<button class=tile data-a=shape data-v=${s} aria-pressed=${n.shape===s}><canvas class=ic width=11 height=20 data-shape=${s}></canvas>${cap(s)}</button>`).join('')}</div><h3>Length</h3><div class=row>${['short','long'].map(s=>B('len',s,cap(s),n.len===s)).join('')}</div>`;
   if(S.step===1)h=`<h2>Base coat</h2><p class=hint>Every gel set starts with a thin base coat. It helps the color stick and protects the real nail. Clear lets the natural nail show. Nude and milky pink look soft under jelly polish.</p><h3>Base</h3><div class=row>${BASES.map(([k,l,c])=>`<button class=tile data-a=base data-v=${k} aria-pressed=${n.base===k}><span class=sw style="background:${c}"></span>${l}</button>`).join('')}</div>`;
-  if(S.step===2){const cur=n[S.layer];h=`<h2>Gel colors</h2><div class=seg role=group aria-label="Layer">${B('layer','c1','Color 1',S.layer==='c1')}${B('layer','c2','Color 2 (on top)',S.layer==='c2')}</div><p class=hint>${S.layer==='c1'?'Color 1 is your main color. Pick a finish, where it goes, then a bottle.':'Color 2 goes over color 1. Try a half or a french tip so color 1 peeks out, or a jelly so it shows through.'}</p><h3>Finish</h3><div class=row>${FIN.map(([k,l])=>B('fin',k,l,S.fin===k)).join('')}</div><h3>Where on the nail</h3><div class=row>${COV.map(([k,l])=>B('cov',k,l,S.cov===k)).join('')}</div><h3>Polish</h3><div class=pal>${POL.map(([c,l])=>`<button class="bt${cur&&cur.col===c?' on':''}" data-a=col data-v="${c}" aria-label="${l}" title="${l}"><canvas width=10 height=15 data-bottle="${c}"></canvas></button>`).join('')}</div><button class=wide data-a=wipe data-v=1>Polish remover (wipes the top color)</button>`}
+  if(S.step===2){const cur=n[S.layer];h=`<h2>Gel colors</h2><div class=seg role=group aria-label="Layer">${B('layer','c1','Color 1',S.layer==='c1')}${B('layer','c2','Color 2 (on top)',S.layer==='c2')}</div><p class=hint>${S.layer==='c1'?'Color 1 is your main color. Pick a finish, where it goes, then a bottle.':'Color 2 goes over color 1, and like real polish a bit of color 1 shows through. Jelly lets the most through, cat eye shows it around the glow, cream only a little. Try a half or a french tip too.'}</p><h3>Finish</h3><div class=row>${FIN.map(([k,l])=>B('fin',k,l,S.fin===k)).join('')}</div><h3>Where on the nail</h3><div class=row>${COV.map(([k,l])=>B('cov',k,l,S.cov===k)).join('')}</div><h3>Polish</h3><div class=pal>${POL.map(([c,l])=>`<button class="bt${cur&&cur.col===c?' on':''}" data-a=col data-v="${c}" aria-label="${l}" title="${l}"><canvas width=10 height=15 data-bottle="${c}"></canvas></button>`).join('')}</div><h3>Mix your own</h3><label class=mix><input type=color data-a=col value="${cur?cur.col:'#ff6f91'}"> Pick any color for ${S.layer==='c1'?'color 1':'color 2'}</label><button class=wide data-a=wipe data-v=1>Polish remover (wipes the top color)</button>`}
   if(S.step===3){h=`<h2>Design</h2><div class=seg role=group aria-label="Design kind">${B('dtab','decal','Decals',S.dtab==='decal')}${B('dtab','spiral','Spirals',S.dtab==='spiral')}${B('dtab','gem','Gems',S.dtab==='gem')}</div>`;
     if(S.dtab!=='spiral')h+=`<h3>Spot on the nail</h3><div class=row>${SPOTS.map(([k,l])=>B('spot',k,l,S.spot===k)).join('')}</div>`;
-    if(S.dtab==='decal')h+=`<h3>Decals</h3><div class=row>${Object.keys(DECALS).map(d=>`<button class=tile data-a=decal data-v=${d}><canvas class=dc width=5 height=5 data-decal=${d}></canvas>${DNAME[d]}</button>`).join('')}</div><p class=hint>Each spot holds one decal or gem, so a new one swaps out the old.</p>`;
+    if(S.dtab==='decal')h+=`<h3>Decal color</h3><div class=row>${B('dcol','orig','Original',!S.dcol)}${POL.filter((_,i)=>i%2===0||i===20).map(([c,l])=>`<button class=dot data-a=dcol data-v="${c}" aria-label="${l} decals" title="${l}" aria-pressed=${S.dcol===c} style="background:${c}"></button>`).join('')}<label class=mix><input type=color data-a=dcol value="${S.dcol||'#ffd43b'}"> Any color</label></div><h3>Decals</h3><div class=row>${Object.keys(DECALS).map(d=>`<button class=tile data-a=decal data-v=${d}><canvas class=dc width=5 height=5 data-decal=${d}></canvas>${DNAME[d]}</button>`).join('')}</div><p class=hint>Each spot holds one decal or gem, so a new one swaps out the old.</p>`;
     if(S.dtab==='spiral')h+=`<h3>Spiral color</h3><div class=row>${POL.filter((_,i)=>i%2===0||i===20).map(([c,l])=>`<button class=dot data-a=spiral data-v="${c}" aria-label="${l} spiral" title="${l}" aria-pressed=${n.spiral===c} style="background:${c}"></button>`).join('')}</div><button class=wide data-a=spiral data-v=none>No spiral</button>`;
     if(S.dtab==='gem')h+=`<h3>Gem color</h3><div class=row>${GEMC.map(([c,l])=>`<button class=dot data-a=gcol data-v="${c}" aria-label="${l}" title="${l}" aria-pressed=${S.gcol===c} style="background:${c}"></button>`).join('')}</div><h3>Gem shape</h3><div class=row>${Object.keys(GEMS).map(d=>`<button class=tile data-a=gem data-v=${d}><canvas class=dc width=5 height=5 data-gem=${d}></canvas>${GNAME[d]}</button>`).join('')}</div>`;
     h+=`<button class=wide data-a=clearDesign data-v=1>Remove designs</button>`}
-  if(S.step===4)h=`<h2>Top coat</h2><p class=hint>In a real salon, gel gets a glossy top coat and a minute under a UV or LED lamp. It seals the colors and designs so they shine and don't chip. Gems sit on top, and the top coat goes around them.</p><div class=row style="margin-top:14px">${B('top','1','Brush on glossy top coat',n.top)}${B('top','0','Remove top coat',!n.top)}</div><p class=hint>A matte top coat is planned for a later version.</p>`;
+  if(S.step===4)h=`<h2>Top coat</h2><p class=hint>In a real salon, gel gets a glossy top coat and a minute under a UV or LED lamp. It seals the colors and designs so they shine and don't chip. Gems sit on top, and the top coat goes around them.</p><div class=row style="margin-top:14px">${B('top','glossy','Glossy top coat',n.top==='glossy')}${B('top','matte','Matte top coat',n.top==='matte')}${B('top','none','No top coat',!n.top)}</div><p class=hint>Glossy gives a wet-look shine. Matte gives a soft, velvety finish with no shine.</p>`;
   if(S.step===5){const ns=S.nails,un=ns.filter(x=>!x.top).length,gems=ns.reduce((a,x)=>a+Object.values(x.items).filter(t=>t&&t.k==='gem').length,0),dec=ns.reduce((a,x)=>a+Object.values(x.items).filter(t=>t&&t.k==='decal').length,0);
-    h=`<h2>All done!</h2><p class=hint>Your set has ${gems} gem${gems===1?'':'s'} and ${dec} decal${dec===1?'':'s'}. ${un?`${un} nail${un===1?' has':'s have'} no top coat yet, so in real life ${un===1?'it':'they'} could chip. Go back to Top coat to seal ${un===1?'it':'them'}.`:'Every nail is sealed with top coat. Shiny!'}</p><div class=row style="margin-top:14px"><button data-a=shot data-v=1>Save picture (JPG)</button><button data-a=go data-v=3>Keep decorating</button><button data-a=new data-v=1>New set</button></div>`}
+    h=`<h2>All done!</h2><p class=hint>Your set has ${gems} gem${gems===1?'':'s'} and ${dec} decal${dec===1?'':'s'}. ${un?`${un} nail${un===1?' has':'s have'} no top coat yet, so in real life ${un===1?'it':'they'} could chip. Go back to Top coat to seal ${un===1?'it':'them'}.`:'Every nail is sealed with top coat, so this set will last!'}</p><div class=row style="margin-top:14px"><button data-a=shot data-v=1>Save picture (JPG)</button><button data-a=go data-v=3>Keep decorating</button><button data-a=new data-v=1>New set</button></div>`}
   if(S.step<5)h+=`<button class=next data-a=go data-v=${S.step+1}>Next: ${STEPS[S.step+1]}</button>`;
   const ae=document.activeElement,fa=ae&&P.contains(ae)?[ae.dataset.a,ae.dataset.v]:null;
   P.innerHTML=h;
   if(fa){const f=P.querySelector(`[data-a="${fa[0]}"][data-v="${fa[1]}"]`);if(f)f.focus()}
   P.querySelectorAll('[data-bottle]').forEach(c=>{const x=c.getContext('2d'),col=hex(c.dataset.bottle);BOTTLE.forEach((r,j)=>[...r].forEach((ch,i)=>{if(ch!=='.'){x.fillStyle=rgb(bottleCol(ch,col));x.fillRect(i,j,1,1)}}))});
   P.querySelectorAll('[data-shape]').forEach(c=>{const x=c.getContext('2d'),g=shapeMask(c.dataset.shape,'long',9,8);for(let v=0;v<g.h;v++)for(let u=0;u<g.w;u++)if(g.m[v*g.w+u]){const e=!(u>0&&g.m[v*g.w+u-1])||!(u<g.w-1&&g.m[v*g.w+u+1])||!(v>0&&g.m[(v-1)*g.w+u]);x.fillStyle=e?'#b0306a':'#ff9ec4';x.fillRect(u+1,v+1,1,1)}});
-  P.querySelectorAll('[data-decal]').forEach(c=>{const x=c.getContext('2d');DECALS[c.dataset.decal].forEach((r,j)=>[...r].forEach((ch,i)=>{if(ch!=='.'){x.fillStyle=DC[ch];x.fillRect(i,j,1,1)}}))});
+  P.querySelectorAll('[data-decal]').forEach(c=>{const x=c.getContext('2d');DECALS[c.dataset.decal].forEach((r,j)=>[...r].forEach((ch,i)=>{if(ch!=='.'){x.fillStyle=rgb(decalPixel(ch,S.dcol));x.fillRect(i,j,1,1)}}))});
   P.querySelectorAll('[data-gem]').forEach(c=>{const x=c.getContext('2d'),col=hex(S.gcol),rows=GEMS[c.dataset.gem],ox=Math.floor((5-rows[0].length)/2);rows.forEach((r,j)=>[...r].forEach((ch,i)=>{if(ch!=='.'){x.fillStyle=rgb(gemCol(ch,col));x.fillRect(i+ox,j,1,1)}}))});
 }
 function render(){
@@ -266,6 +321,9 @@ addEventListener('keydown',e=>{if(e.key==='Escape')$('shot').classList.remove('o
 
 // events
 P.addEventListener('click',e=>{const b=e.target.closest('button[data-a]');if(b)act(b.dataset.a,b.dataset.v)});
+// Color pickers: "change" fires once the player has finished picking.
+// (Using "input" instead would redraw the panel while the picker is still open and close it.)
+P.addEventListener('change',e=>{const inp=e.target.closest('input[data-a]');if(inp)act(inp.dataset.a,inp.value)});
 $('steps').addEventListener('click',e=>{const b=e.target.closest('button[data-k]');if(b)go(+b.dataset.k)});
 $('mAll').onclick=()=>{S.mode='all';render()};
 $('mOne').onclick=()=>{S.mode='one';render()};
@@ -280,6 +338,8 @@ cv.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
 function start(d){
   if(d&&d.S){S={...S,...d.S,brush:null};U=d.U||[]}
   else{try{const s=JSON.parse(localStorage.getItem('polish-pixel-v1'));if(Array.isArray(s)&&s.length===10)S.nails=s}catch(e){}}
+  // Sets saved by the older version stored top coat as true/false: turn that into 'glossy'/null.
+  S.nails.forEach(n=>{if(n.top===true)n.top='glossy';else if(!n.top)n.top=null});
   render();
   if(!reduce){const loop=ts=>{const f=Math.floor(ts/110);if(f!==T){T=f;draw()}requestAnimationFrame(loop)};requestAnimationFrame(loop)}
 }
